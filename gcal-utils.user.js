@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Google Calendar Utils
 // @namespace    http://tampermonkey.net/
-// @version      2.4
-// @description  Highlights weekends in light gray and today in light blue across all Google Calendar views (Day, Week, Month, Year, mini calendar); marks office hours with gray dashed lines at 9:00 and 17:00 on weekdays in Day/Week/custom-day views; new items (grid click, '+ Create', 'c') open pre-set to the type of the last item created (Event with its Calendar, Task with its List, or Appointment schedule), drag-drawn drafts painted to match, recorded on Save / Cmd+S - Shift+click Create for the menu; 'f' / 'd' to go to the next / previous period (never in input fields)
+// @version      2.5
+// @description  Highlights weekends in light gray and today in light blue across all Google Calendar views (Day, Week, Month, Year, mini calendar); marks office hours with gray dashed lines at 9:00 and 17:00 on weekdays in Day/Week/custom-day views; new items (grid click, '+ Create', 'c') open pre-set to the type of the last item created (Event with its Calendar, Task with its List, or Appointment schedule), drag-drawn drafts painted to match, recorded on Save / Cmd+S - Shift+click Create for the menu; 'd' to go to today, 'f' / 'a' to go to the next / previous period (never in input fields)
 // @match        https://calendar.google.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=google.com
 // @grant        none
@@ -629,7 +629,23 @@
   // The top bar's arrow buttons have aria-labels like "Next week" / "Previous month"
   // depending on the current view. The sidebar mini calendar has its own
   // "Next month" / "Previous month" buttons, so look inside the top header first.
+  // The "Today" button's aria-label includes the date ("Today, Saturday, November 21"),
+  // so match on the prefix and fall back to the visible text.
+  function clickTodayButton() {
+    const header = document.querySelector('header[role="banner"], header') || document;
+    const btn =
+      header.querySelector('button[aria-label^="Today"]') ||
+      Array.from(header.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Today');
+    if (!btn) {
+      log('no "Today" button found');
+      return false;
+    }
+    btn.click();
+    return true;
+  }
+
   function clickPeriodButton(direction) {
+    if (direction === 'today') return clickTodayButton();
     const prefix = direction === 'next' ? 'Next' : 'Previous';
     const selector = `button[aria-label^="${prefix}"]`;
     const header = document.querySelector('header[role="banner"], header');
@@ -676,7 +692,7 @@
     true
   );
 
-  const PERIOD_KEYS = { f: 'next', d: 'previous' };
+  const PERIOD_KEYS = { d: 'today', f: 'next', a: 'previous' };
 
   document.addEventListener(
     'keydown',
