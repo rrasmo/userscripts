@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Gmail Utils
 // @namespace    http://tampermonkey.net/
-// @version      3.1
-// @description  Press 't' to search for all emails from the sender of the open email; 'g p/o/u/f' to jump to Promotions/Social/Updates/Forums; Cmd+U to click Unsubscribe on the open email; Cmd+. to toggle the left sidebar; Shift+S to toggle split pane mode; 'i' to show details (from/to/date) of the open email; 'gg' / Shift+G to open the first / last conversation in the list (never in input fields)
+// @version      3.2
+// @description  Press 't' to search for all emails from the sender of the open email; 'g p/o/u/f' to jump to Promotions/Social/Updates/Forums; Cmd+U to click Unsubscribe on the open email; Cmd+. to toggle the left sidebar; Shift+S to toggle split pane mode; 'i' to show details (from/to/date) of the open email; 'gg' or '1' / Shift+G to open the first / last conversation in the list; '2' / '3' for newer / older conversation (same as k / j) (never in input fields)
 // @match        https://mail.google.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=mail.google.com
 // @grant        none
@@ -123,6 +123,31 @@
     return true;
   }
 
+  function pressGmailKey(key) {
+    // Replay one of Gmail's own single-letter shortcuts. Gmail reads the legacy
+    // keyCode/which/charCode fields, which the KeyboardEvent constructor leaves at 0,
+    // so they're overridden on each event.
+    const target = document.activeElement || document.body;
+    ['keydown', 'keypress', 'keyup'].forEach((type) => {
+      const code = type === 'keypress' ? key.charCodeAt(0) : key.toUpperCase().charCodeAt(0);
+      const ev = new KeyboardEvent(type, {
+        key,
+        code: 'Key' + key.toUpperCase(),
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: window,
+      });
+      Object.defineProperty(ev, 'keyCode', { get: () => code });
+      Object.defineProperty(ev, 'which', { get: () => code });
+      Object.defineProperty(ev, 'charCode', { get: () => (type === 'keypress' ? code : 0) });
+      target.dispatchEvent(ev);
+    });
+  }
+
+  // Digit shortcuts: '1' -> first conversation (like 'gg'), '2' / '3' -> Gmail's 'k' / 'j'
+  const DIGIT_KEYS = { 2: 'k', 3: 'j' };
+
   // Second key of a 'g <key>' chord -> inbox category tab, mirroring Gmail's own 'g i' for Primary
   const CATEGORY_LABELS = {
     p: 'promotions',
@@ -232,6 +257,21 @@
           e.preventDefault();
           e.stopPropagation();
         }
+        return;
+      }
+
+      if (e.key === '1') {
+        if (selectConversation('first')) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
+
+      if (DIGIT_KEYS[e.key]) {
+        e.preventDefault();
+        e.stopPropagation();
+        pressGmailKey(DIGIT_KEYS[e.key]);
         return;
       }
 
