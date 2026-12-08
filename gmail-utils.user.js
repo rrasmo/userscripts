@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Gmail Utils
 // @namespace    http://tampermonkey.net/
-// @version      3.2
+// @version      3.3
 // @description  Press 't' to search for all emails from the sender of the open email; 'g p/o/u/f' to jump to Promotions/Social/Updates/Forums; Cmd+U to click Unsubscribe on the open email; Cmd+. to toggle the left sidebar; Shift+S to toggle split pane mode; 'i' to show details (from/to/date) of the open email; 'gg' or '1' / Shift+G to open the first / last conversation in the list; '2' / '3' for newer / older conversation (same as k / j) (never in input fields)
 // @match        https://mail.google.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=mail.google.com
@@ -214,6 +214,27 @@
     return true;
   }
 
+  function isPrimaryTabSelected() {
+    const tab = findCategoryTab('primary');
+    return !!tab && tab.getAttribute('aria-selected') === 'true';
+  }
+
+  function syncCursorAfterGoToInbox() {
+    // Gmail's native 'g i' opens the first Primary conversation in the reading
+    // pane but restores the list cursor to wherever it last was in Primary, so
+    // a following 'j' / 'k' jumps from that stale row. Once Primary has
+    // rendered, click the first row so the cursor matches what's shown.
+    const start = Date.now();
+    const interval = setInterval(() => {
+      if (isPrimaryTabSelected() && location.hash.startsWith('#inbox')) {
+        clearInterval(interval);
+        setTimeout(() => selectConversation('first'), 200);
+      } else if (Date.now() - start > 3000) {
+        clearInterval(interval);
+      }
+    }, 100);
+  }
+
   let awaitingCategoryKey = false;
   let awaitingCategoryTimer = null;
 
@@ -251,6 +272,11 @@
         if (e.key === 'g' && selectConversation('first')) {
           e.preventDefault();
           e.stopPropagation();
+          return;
+        }
+        if (e.key === 'i') {
+          // Let Gmail handle 'g i' itself, then fix up the list cursor
+          syncCursorAfterGoToInbox();
           return;
         }
         if (label && goToCategoryTab(label)) {
