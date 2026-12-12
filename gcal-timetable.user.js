@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Calendar Timetable
 // @namespace    http://tampermonkey.net/
-// @version      1.3
+// @version      1.4
 // @description  Shows a weekly timetable of Subjects as colored backgrounds on the hour cells of the Day, Week and custom-day (e.g. 4 days) views. 'T' (Shift+t) opens a dialog to create, edit and delete Subjects, each with a name, weekdays, start/end time and color, plus a tint opacity setting for all of them (never in input fields)
 // @match        https://calendar.google.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=google.com
@@ -85,6 +85,10 @@
   // Time-grid columns are [data-datekey] cells about 24h tall (all-day / header cells
   // and Month view cells also carry data-datekey but are much shorter). data-datekey
   // encodes the date as ((year - 1970) * 16 + month) * 32 + day.
+  // While drag-creating an event Google briefly mounts a detached-looking copy of the
+  // columns, shorter than the real ones and outside the [role=grid] container; painting
+  // there would show a ghost timetable shifted up off the hour lines, so only
+  // columns inside the grid count.
   const MIN_TIME_COLUMN_HEIGHT = 480;
   const NON_TIME_GRID_VIEW_RE = /\/r\/(month|year|agenda|schedule)/;
 
@@ -101,7 +105,8 @@
   function findTimeColumns() {
     if (NON_TIME_GRID_VIEW_RE.test(location.pathname)) return [];
     return Array.from(document.querySelectorAll('[data-datekey]')).filter(
-      (cell) => cell.offsetHeight >= MIN_TIME_COLUMN_HEIGHT && cell.offsetWidth > 0
+      (cell) =>
+        cell.offsetHeight >= MIN_TIME_COLUMN_HEIGHT && cell.offsetWidth > 0 && cell.closest('[role="grid"]')
     );
   }
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Calendar Utils
 // @namespace    http://tampermonkey.net/
-// @version      2.5
+// @version      2.6
 // @description  Highlights weekends in light gray and today in light blue across all Google Calendar views (Day, Week, Month, Year, mini calendar); marks office hours with gray dashed lines at 9:00 and 17:00 on weekdays in Day/Week/custom-day views; new items (grid click, '+ Create', 'c') open pre-set to the type of the last item created (Event with its Calendar, Task with its List, or Appointment schedule), drag-drawn drafts painted to match, recorded on Save / Cmd+S - Shift+click Create for the menu; 'd' to go to today, 'f' / 'a' to go to the next / previous period (never in input fields)
 // @match        https://calendar.google.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=google.com
@@ -121,7 +121,10 @@
   const OFFICE_CLASS = 'gcu-office-hours';
   const OFFICE_LINE_STYLE = '1px dashed gray';
   // Time-grid columns are tall (24h); all-day / header cells and Month view cells
-  // also carry data-datekey but are much shorter.
+  // also carry data-datekey but are much shorter. While drag-creating an event Google
+  // briefly mounts a shorter copy of the columns outside the [role=grid] container;
+  // lines drawn there would show up as ghost lines above the real ones, so only
+  // columns inside the grid count.
   const MIN_TIME_COLUMN_HEIGHT = 480;
   const NON_TIME_GRID_VIEW_RE = /\/r\/(month|year|agenda|schedule)/;
 
@@ -129,6 +132,7 @@
     if (NON_TIME_GRID_VIEW_RE.test(location.pathname)) return [];
     return Array.from(document.querySelectorAll('[data-datekey]')).filter((cell) => {
       if (cell.offsetHeight < MIN_TIME_COLUMN_HEIGHT || cell.offsetWidth === 0) return false;
+      if (!cell.closest('[role="grid"]')) return false;
       const d = decodeDateKey(cell.getAttribute('data-datekey'));
       if (!d) return false;
       const dow = new Date(d.year, d.month - 1, d.day).getDay();
